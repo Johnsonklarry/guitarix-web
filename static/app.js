@@ -47,6 +47,8 @@ const els = {
   impOffline: document.getElementById('imp-offline'),
   toolbar:  document.getElementById('presets-toolbar'),
   offlineText: document.getElementById('offline-text'),
+  liveOffline: document.getElementById('live-offline'),
+  liveOfflineText: document.getElementById('live-offline-text'),
 };
 
 let organising = false;
@@ -170,6 +172,8 @@ function renderLinkState() {
     els.link.textContent = 'linked';
   }
 
+  els.liveOffline.hidden = healthy;
+  els.liveOfflineText.textContent = healthy ? '' : els.offlineText.textContent;
   lockControls(!healthy);
   renderReadout();
 }

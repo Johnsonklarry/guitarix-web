@@ -242,6 +242,11 @@
     <button class="act is-quiet" id="live-exit" type="button">Exit live</button>
   </div>
 
+  <p class="alert live__offline" id="live-offline" hidden role="status" aria-live="polite">
+    <span class="alert__lamp" aria-hidden="true"></span>
+    <span id="live-offline-text">Not connected to the guitarix engine.</span>
+  </p>
+
   <div class="live__preset" id="live-preset">
     <button class="live__step" id="live-prev" type="button" aria-label="Previous preset">&lsaquo;</button>
     <div class="live__now">
