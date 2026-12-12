@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+import urllib.error
 from typing import Any
 
 from forge_core.services.config import Credential, validate_base_url
@@ -25,22 +27,32 @@ class NodeRedClient:
         headers = {}
         if self._token:
             headers["Authorization"] = f"Bearer {self._token}"
-        self.client = ServiceClient(base_url=self.base_url, default_headers=headers, timeout=timeout)
+        self.client = ServiceClient(
+            config={
+                "connect_timeout": timeout / 2,
+                "read_timeout": timeout / 2,
+                "auth_headers": headers,
+            }
+        )
 
     def check_connectivity(self) -> bool:
         """Check whether the Node-RED instance is reachable."""
         try:
-            status, _, _ = self.client.request("GET", "/settings")
-            return 200 <= status < 300
+            with self.client.request("GET", f"{self.base_url}/settings") as response:
+                return 200 <= response.getcode() < 300
         except Exception:
             return False
 
     def get_flows(self) -> Any:
         """Query flow configurations and status from the Node-RED instance."""
-        status, _, body = self.client.request("GET", "/flows")
-        if status != 200:
-            raise RuntimeError(f"Failed to fetch flows: HTTP {status}")
-        return body
+        try:
+            with self.client.request("GET", f"{self.base_url}/flows") as response:
+                status = response.getcode()
+                if status != 200:
+                    raise RuntimeError(f"Failed to fetch flows: HTTP {status}")
+                return json.loads(response.read())
+        except urllib.error.HTTPError as exc:
+            raise RuntimeError(f"Failed to fetch flows: HTTP {exc.code}") from exc
 
     def get_flow_status(self) -> Any:
         """Query Node-RED flow status via the flows endpoint."""
