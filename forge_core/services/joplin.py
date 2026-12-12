@@ -5,6 +5,7 @@ from typing import Any, Dict, List, Optional
 
 
 class JoplinClient:
+    REQUEST_TIMEOUT = 10
     """Client for interacting with the Joplin Data API."""
 
     def __init__(self, token: str, base_url: str = "http://localhost:41184") -> None:
@@ -17,7 +18,7 @@ class JoplinClient:
             params.update(query_params)
         url = f"{self.base_url}/{endpoint.lstrip('/')}?{urllib.parse.urlencode(params)}"
         req = urllib.request.Request(url, headers={"Accept": "application/json"})
-        with urllib.request.urlopen(req) as resp:
+        with urllib.request.urlopen(req, timeout=self.REQUEST_TIMEOUT) as resp:
             data = resp.read()
             return json.loads(data.decode("utf-8"))
 
