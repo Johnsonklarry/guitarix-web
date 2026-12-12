@@ -9,6 +9,8 @@ truncated and secret-redacted so they are safe to surface to callers.
 from __future__ import annotations
 
 import socket
+import threading
+import time
 import urllib.error
 
 from forge_core.plex import DEFAULT_TIMEOUT, PLEX_DEFAULT_URL, PlexClient, ServiceClient
@@ -27,6 +29,7 @@ DEFAULT_DETAIL_LIMIT = 160
 
 _AUTH_HTTP_CODES = (401, 403)
 _TIMEOUT_ERRORS = (TimeoutError, socket.timeout)
+_PROBE_WORKER_SLOTS = threading.BoundedSemaphore(16)
 
 __all__ = [
     "AUTH_FAILED",
@@ -133,6 +136,36 @@ class Runner:
             text = text[: self.detail_limit] + "..."
         return text
 
+    @staticmethod
+    def _call_before_deadline(call, deadline):
+        """Return (completed, result), enforcing a deadline for blocking calls."""
+        if deadline <= time.monotonic() or not _PROBE_WORKER_SLOTS.acquire(blocking=False):
+            return False, None
+
+        finished = threading.Event()
+        outcome = {}
+
+        def worker():
+            try:
+                outcome["result"] = call()
+            except BaseException as exc:
+                outcome["error"] = exc
+            finally:
+                _PROBE_WORKER_SLOTS.release()
+                finished.set()
+
+        try:
+            threading.Thread(target=worker, daemon=True).start()
+        except Exception:
+            _PROBE_WORKER_SLOTS.release()
+            raise
+
+        if not finished.wait(max(0.0, deadline - time.monotonic())):
+            return False, None
+        if "error" in outcome:
+            raise outcome["error"]
+        return True, outcome["result"]
+
     def run(self, transport, *, configured=True, assess=None):
         """Run ``transport`` under a timeout and normalize the outcome.
 
@@ -145,8 +178,13 @@ class Runner:
         if assess is None:
             raise ValueError("assess is required; use reachability() for reachability-only checks")
 
+        deadline = time.monotonic() + self.timeout
         try:
-            response = transport(self.timeout)
+            completed, response = self._call_before_deadline(
+                lambda: transport(self.timeout), deadline
+            )
+            if not completed:
+                return ProbeResult(UNAVAILABLE, "timed out")
         except urllib.error.HTTPError as exc:
             if exc.code in _AUTH_HTTP_CODES:
                 return ProbeResult(AUTH_FAILED, self._bounded(f"http {exc.code}"), reachable=True)
@@ -164,7 +202,11 @@ class Runner:
             return ProbeResult(UNAVAILABLE, self._bounded(exc))
 
         try:
-            functional = bool(assess(response))
+            completed, functional = self._call_before_deadline(
+                lambda: bool(assess(response)), deadline
+            )
+            if not completed:
+                return ProbeResult(UNAVAILABLE, "timed out", reachable=True)
         except Exception as exc:
             return ProbeResult(UNAVAILABLE, self._bounded(exc), reachable=True)
         if functional:
@@ -173,8 +215,13 @@ class Runner:
 
     def reachability(self, transport):
         """Return a bounded reachability observation without claiming health."""
+        deadline = time.monotonic() + self.timeout
         try:
-            transport(self.timeout)
+            completed, _ = self._call_before_deadline(
+                lambda: transport(self.timeout), deadline
+            )
+            if not completed:
+                return Reachability(False, "timed out")
         except _TIMEOUT_ERRORS:
             return Reachability(False, "timed out")
         except urllib.error.URLError as exc:
