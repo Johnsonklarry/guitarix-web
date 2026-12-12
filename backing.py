@@ -91,13 +91,28 @@ class Backing:
         path = os.path.abspath(os.path.join(directory, os.path.basename(name or "")))
         if os.path.dirname(path) != directory or not os.path.isfile(path):
             return None
+        # A symlink inside the library may point anywhere; only allow it when
+        # its real target is still inside the library, so a link can't be used
+        # to read files from outside the selected directory.
+        if os.path.islink(path):
+            real = os.path.realpath(path)
+            real_dir = os.path.realpath(directory)
+            if os.path.commonpath([real, real_dir]) != real_dir:
+                return None
         return path
 
     def listing(self):
         items = []
+        real_dir = os.path.realpath(self.dir)
         for entry in os.scandir(self.dir):
             if not entry.is_file() or not entry.name.lower().endswith(EXTENSIONS):
                 continue
+            # Skip symlinks whose real target lies outside the library; they
+            # can't be played (see _resolve) so they shouldn't be listed.
+            if entry.is_symlink():
+                real = os.path.realpath(entry.path)
+                if os.path.commonpath([real, real_dir]) != real_dir:
+                    continue
             stat = entry.stat()
             items.append({"name": entry.name, "size": stat.st_size,
                           "duration": self._duration(entry.path, stat.st_mtime)})
