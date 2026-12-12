@@ -1724,7 +1724,10 @@ const lv = {
   listen: document.getElementById('live-listen'),
   listenSub: document.getElementById('live-listen-sub'),
   pick: document.getElementById('live-backing-pick'),
+  wakeBtn: document.getElementById('live-wake'),
+  wakeSub: document.getElementById('live-wake-sub'),
   on: false, gridSig: '', pickSig: '', bankSig: '', wake: null,
+  wakeEnabled: true, wakePending: false, wakeToken: 0,
 };
 
 let livePick = null;        // a bank you're browsing in Live, if not the one playing
@@ -1879,21 +1882,63 @@ function setLive(on) {
     lv.gridSig = '';
     renderLive();
     keepAwake();
-  } else if (lv.wake) {
-    lv.wake.release().catch(function () {});
-    lv.wake = null;
+  } else {
+    releaseWake();
   }
+  renderWakeControl();
 }
 
-/* Keep the screen on while playing. Browsers only allow this on HTTPS; over
-   plain http it quietly does nothing, and the phone's own sleep setting wins. */
-function keepAwake() {
-  if (!lv.on || !navigator.wakeLock || !window.isSecureContext) return;
-  navigator.wakeLock.request('screen').then(function (lock) { lv.wake = lock; })
-    .catch(function () {});
+function renderWakeControl() {
+  if (!lv.wakeBtn) return;
+  const supported = !!(navigator.wakeLock && window.isSecureContext);
+  lv.wakeBtn.classList.toggle('is-on', lv.wakeEnabled);
+  lv.wakeBtn.setAttribute('aria-pressed', String(lv.wakeEnabled));
+  lv.wakeSub.textContent = supported ? (lv.wakeEnabled ? 'On' : 'Off') : 'Unavailable';
+  lv.wakeBtn.setAttribute('aria-label', 'Keep screen awake: ' + lv.wakeSub.textContent);
 }
+
+function releaseWake() {
+  lv.wakeToken += 1;
+  lv.wakePending = false;
+  const lock = lv.wake;
+  lv.wake = null;
+  if (lock) lock.release().catch(function () {});
+}
+
+function keepAwake() {
+  if (!lv.on || !lv.wakeEnabled || document.visibilityState !== 'visible' ||
+      !navigator.wakeLock || !window.isSecureContext) {
+    releaseWake();
+    return;
+  }
+  if (lv.wake || lv.wakePending) return;
+  const token = ++lv.wakeToken;
+  lv.wakePending = true;
+  navigator.wakeLock.request('screen').then(function (lock) {
+    if (token !== lv.wakeToken || !lv.on || !lv.wakeEnabled ||
+        document.visibilityState !== 'visible') {
+      lock.release().catch(function () {});
+      return;
+    }
+    lv.wake = lock;
+    lock.addEventListener('release', function () {
+      if (lv.wake === lock) lv.wake = null;
+    });
+  }).catch(function () {}).finally(function () {
+    if (token === lv.wakeToken) lv.wakePending = false;
+  });
+}
+
 document.addEventListener('visibilitychange', function () {
   if (document.visibilityState === 'visible') keepAwake();
+  else releaseWake();
+});
+
+lv.wakeBtn.addEventListener('click', function () {
+  lv.wakeEnabled = !lv.wakeEnabled;
+  if (lv.wakeEnabled) keepAwake();
+  else releaseWake();
+  renderWakeControl();
 });
 
 document.getElementById('btn-live').addEventListener('click', function () { setLive(true); });
@@ -1905,6 +1950,7 @@ lv.loop.addEventListener('click', liveLoop);
 lv.backing.addEventListener('click', liveBacking);
 lv.listen.addEventListener('click', toggleListen);
 lv.pick.addEventListener('change', renderLive);
+renderWakeControl();
 lv.bank.addEventListener('change', function () {
   livePick = lv.bank.value;          // browse another bank without loading from it
   lv.gridSig = '';
