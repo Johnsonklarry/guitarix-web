@@ -90,6 +90,13 @@ class TrueNASClient:
 
 def read_ups_vars(host, ups="ups", port=3493, timeout=DEFAULT_TIMEOUT):
     """Return the NUT variables of one UPS as a dict of strings."""
+    if not isinstance(ups, str) or not ups.strip():
+        raise TrueNASError("ups must be a non-empty string")
+    if not ups.isascii() or not ups.isprintable() or any(char.isspace() for char in ups):
+        raise TrueNASError("ups must be a single printable ASCII token")
+    if any(char in ups for char in ('"', "\\")):
+        raise TrueNASError("ups contains an invalid NUT token character")
+
     try:
         with socket.create_connection((host, port), timeout=timeout) as sock:
             sock.sendall(f"LIST VAR {ups}\n".encode("utf-8"))
