@@ -29,6 +29,7 @@ SAFE = re.compile(r"[^A-Za-z0-9 _.\-()&']")
 # How many leading bytes save_upload() needs to recognise a container. The
 # longest signature it checks (a RIFF/WAVE header) reads through byte 12.
 MAGIC_BYTES = 16
+MAX_DURATION_PROBES_PER_LISTING = 2
 
 
 def looks_like_audio(head):
@@ -95,12 +96,25 @@ class Backing:
 
     def listing(self):
         items = []
+        entries = []
         for entry in os.scandir(self.dir):
-            if not entry.is_file() or not entry.name.lower().endswith(EXTENSIONS):
-                continue
+            if entry.is_file() and entry.name.lower().endswith(EXTENSIONS):
+                entries.append(entry)
+        entries.sort(key=lambda entry: entry.name.lower())
+
+        probes_left = MAX_DURATION_PROBES_PER_LISTING
+        for entry in entries:
             stat = entry.stat()
+            cached = self._durations.get(entry.path)
+            if cached and cached[0] == stat.st_mtime:
+                duration = cached[1]
+            elif probes_left:
+                duration = self._duration(entry.path, stat.st_mtime)
+                probes_left -= 1
+            else:
+                duration = None
             items.append({"name": entry.name, "size": stat.st_size,
-                          "duration": self._duration(entry.path, stat.st_mtime)})
+                          "duration": duration})
         items.sort(key=lambda i: i["name"].lower())
         return items
 
