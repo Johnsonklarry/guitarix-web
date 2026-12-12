@@ -1251,6 +1251,7 @@ input[type="range"]:focus-visible::-moz-range-thumb {
   animation: toast-in .22s ease-out;
 }
 .toast.is-ok    { border-color: #7a5426; }
+.toast.is-warn  { border-color: #8a6730; background: #2b241b; }
 .toast.is-error { border-color: #7a3630; background: #2c1c19; }
 .toast.is-going { opacity: 0; transform: translateY(6px); }
 

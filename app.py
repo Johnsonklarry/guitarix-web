@@ -1791,7 +1791,14 @@ def client_record_start(msg=None):
                     return backing.recording_started(rec)
                 time.sleep(0.1)
         socketio.start_background_task(feed)
-    socketio.emit("rec", rec_payload())
+    payload = rec_payload()
+    track = payload.get("backing") or {}
+    if (not status.get("error") and track.get("kind") == "backing"
+            and track.get("playing") and not track.get("paused")
+            and track.get("include") is False):
+        toast("Warning: This backing track is playing but won't be in the take. "
+              "Turn on Include in takes to record it.", "warn")
+    socketio.emit("rec", payload)
 
 
 def _reamp_call(fn, op=None, fail="Couldn't do that"):
