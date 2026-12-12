@@ -30,6 +30,7 @@ alphabetically, so 31.25 Hz comes before 1 kHz instead of after 16 kHz.
 `relabel: "band"` rewrites `Qs31_25` as `31.25 Hz`.
 """
 
+import math
 import re
 
 # Words that humanising alone wouldn't get right.
@@ -105,7 +106,9 @@ def widget_kind(pid, info, widgets):
     for entry in widgets or []:
         pattern = entry.get("match")
         if pattern and re.search(pattern, pid, re.I):
-            return entry["widget"]
+            widget = entry.get("widget")
+            if widget:
+                return widget
 
     if info.get("options"):
         return "choice"
@@ -118,6 +121,19 @@ def widget_kind(pid, info, widgets):
         return "switch"
 
     return "slider"
+
+
+def widget_step(pid, info, widgets):
+    """Engine step unless matching widget metadata supplies a positive override."""
+    for entry in widgets or []:
+        pattern = entry.get("match")
+        if not pattern or not re.search(pattern, pid, re.I):
+            continue
+        step = entry.get("step")
+        if (isinstance(step, (int, float)) and not isinstance(step, bool)
+                and math.isfinite(step) and step > 0):
+            return step
+    return info.get("step")
 
 
 EQ_GROUPS = [
@@ -324,7 +340,14 @@ def _group(spec, sub, members, toggle):
 
     members = [dict(p, name=label_for(p)) for p in members]
     members = _disambiguate(members, spec["prefix"])
-    members = [dict(p, kind=widget_kind(p["id"], p, widgets)) for p in members]
+    controls = []
+    for p in members:
+        control = dict(p, kind=widget_kind(p["id"], p, widgets))
+        step = widget_step(p["id"], p, widgets)
+        if step is not None:
+            control["step"] = step
+        controls.append(control)
+    members = controls
 
     return {
         "prefix": spec["prefix"],
