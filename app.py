@@ -1781,14 +1781,9 @@ def client_record_start(msg=None):
         except (RpcError, OSError, TimeoutError) as exc:
             log.warning("couldn't capture settings for the take: %s", exc)
     status = rec.start(msg.get("name"), dry=bool(msg.get("dry")), sidecar=sidecar)
-    backing_status = backing.status()
     if status.get("error"):
         toast(status["error"], "error")
-    elif (backing_status.get("playing") and backing_status.get("kind") == "backing"
-          and not backing_status.get("include")):
-        toast("Warning: This backing track is playing but won't be in the take. "
-              "Turn on Include in takes to record it.", "warn")
-    elif backing_status.get("include") and backing_status.get("playing"):
+    elif backing.include_in_takes and backing.player.playing:
         def feed():
             # the recorder's ports appear a moment after ffmpeg starts
             for _ in range(30):
@@ -1796,7 +1791,14 @@ def client_record_start(msg=None):
                     return backing.recording_started(rec)
                 time.sleep(0.1)
         socketio.start_background_task(feed)
-    socketio.emit("rec", rec_payload())
+    payload = rec_payload()
+    track = payload.get("backing") or {}
+    if (not status.get("error") and track.get("kind") == "backing"
+            and track.get("playing") and not track.get("paused")
+            and track.get("include") is False):
+        toast("Warning: This backing track is playing but won't be in the take. "
+              "Turn on Include in takes to record it.", "warn")
+    socketio.emit("rec", payload)
 
 
 def _reamp_call(fn, op=None, fail="Couldn't do that"):
