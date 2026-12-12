@@ -140,7 +140,7 @@ def check_jack(r, clients):
             r.add(OK, label, "%s -> %s" % (client, ", ".join(ports[:4])))
             return
         # name it wrong and everything downstream fails mysteriously; offer the real options
-        candidates = [c for c, v in clients.items() if v[direction]]
+        candidates = sorted(port for values in clients.values() for port in values[direction])
         r.add(FAIL, label,
               'no %s ports on "%s" -- %s' % (direction, client, why),
               'set %s in %s to one of: %s' % (setting, where, ", ".join(candidates) or "(none found)"))
