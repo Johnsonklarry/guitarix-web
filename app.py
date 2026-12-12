@@ -1780,6 +1780,14 @@ def client_record_start(msg=None):
             sidecar = presets_io.export_live(params, current, state.bank, state.preset)
         except (RpcError, OSError, TimeoutError) as exc:
             log.warning("couldn't capture settings for the take: %s", exc)
+    # best-effort: warn when audible backing is playing but excluded from the
+    # take, so the user isn't surprised by a silent recording
+    try:
+        backing_status = backing.status()
+        if backing_status.get("playing") and not backing_status.get("include"):
+            toast("Backing is playing but excluded from this take", "warning")
+    except Exception as exc:
+        log.warning("couldn't check backing status for the take: %s", exc)
     status = rec.start(msg.get("name"), dry=bool(msg.get("dry")), sidecar=sidecar)
     if status.get("error"):
         toast(status["error"], "error")
