@@ -46,5 +46,18 @@ class SpotifyClientTest(unittest.TestCase):
         with self.assertRaises(PremiumRequiredError):
             self.client.play()
 
+    @patch("urllib.request.urlopen")
+    def test_http_error_500_raises_spotify_error(self, mock_urlopen):
+        mock_urlopen.side_effect = urllib.error.HTTPError(
+            url="http://api.spotify.com",
+            code=500,
+            msg="Internal Server Error",
+            hdrs={},
+            fp=None
+        )
+        with self.assertRaises(SpotifyError) as cm:
+            self.client.play()
+        self.assertIn("500", str(cm.exception))
+
 if __name__ == "__main__":
     unittest.main()
