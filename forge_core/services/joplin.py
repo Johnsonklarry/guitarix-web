@@ -17,7 +17,7 @@ class JoplinClient:
             params.update(query_params)
         url = f"{self.base_url}/{endpoint.lstrip('/')}?{urllib.parse.urlencode(params)}"
         req = urllib.request.Request(url, headers={"Accept": "application/json"})
-        with urllib.request.urlopen(req) as resp:
+        with urllib.request.urlopen(req, timeout=30) as resp:
             data = resp.read()
             return json.loads(data.decode("utf-8"))
 
