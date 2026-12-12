@@ -140,10 +140,18 @@ def check_jack(r, clients):
             r.add(OK, label, "%s -> %s" % (client, ", ".join(ports[:4])))
             return
         # name it wrong and everything downstream fails mysteriously; offer the real options
-        candidates = [c for c, v in clients.items() if v[direction]]
+        candidates = sorted(
+            (name, v[direction]) for name, v in clients.items() if v[direction]
+        )
+        candidate_ports = [port for _, ports in candidates for port in ports]
+        options = "; ".join(
+            '%s = "%s" (ports: %s)' % (setting, name, ", ".join(ports))
+            for name, ports in candidates
+        ) or "(none found)"
         r.add(FAIL, label,
-              'no %s ports on "%s" -- %s' % (direction, client, why),
-              'set %s in %s to one of: %s' % (setting, where, ", ".join(candidates) or "(none found)"))
+              'no %s ports on "%s" -- %s; available ports: %s'
+              % (direction, client, why, ", ".join(candidate_ports) or "(none found)"),
+              'set %s in %s to one of: %s' % (setting, where, options))
 
     port_check("jack: amp output", recorder.SOURCE_CLIENT, "output",
                "SOURCE_CLIENT", "recorder.py", "this is what recording and Listen capture")
