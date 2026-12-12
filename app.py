@@ -1781,9 +1781,14 @@ def client_record_start(msg=None):
         except (RpcError, OSError, TimeoutError) as exc:
             log.warning("couldn't capture settings for the take: %s", exc)
     status = rec.start(msg.get("name"), dry=bool(msg.get("dry")), sidecar=sidecar)
+    backing_status = backing.status()
     if status.get("error"):
         toast(status["error"], "error")
-    elif backing.include_in_takes and backing.player.playing:
+    elif (backing_status.get("playing") and backing_status.get("kind") == "backing"
+          and not backing_status.get("include")):
+        toast("Warning: This backing track is playing but won't be in the take. "
+              "Turn on Include in takes to record it.", "warn")
+    elif backing_status.get("include") and backing_status.get("playing"):
         def feed():
             # the recorder's ports appear a moment after ffmpeg starts
             for _ in range(30):
