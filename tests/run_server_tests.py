@@ -175,6 +175,7 @@ def _():
     time.sleep(0.5)
     H["set_param"]({"id": "amp.out_master", "value": -3})
     time.sleep(0.3)
+    check(live("amp.out_master")["amp.out_master"] == -3, "amp.out_master tweak was not applied")
     H["import_audition"]({"text": FILE, "index": 0, "op": "au"})
     check(wait_op("au"), "audition failed: %s" % toasts())
     v = live("amp.fuzz", "freeverb.RoomSize", "cab.on_off")
@@ -193,6 +194,7 @@ def _():
     wait_op("a2")
     H["set_param"]({"id": "echo.time", "value": 400})
     time.sleep(0.3)
+    check(live("echo.time")["echo.time"] == 400, "echo.time tweak was not applied")
     H["audition_save"]({"op": "s2"})
     check(wait_op("s2"), "save failed: %s" % toasts())
     A.rpc.set_preset("Warm", "Crunch")
@@ -314,6 +316,7 @@ def _():
     time.sleep(0.5)
     H["set_param"]({"id": "amp.out_master", "value": -3})
     time.sleep(0.3)
+    check(live("amp.out_master")["amp.out_master"] == -3, "amp.out_master tweak was not applied")
     A.socketio.emitted.clear()
     H["export_start"]({"take": take["name"], "dry": take["dry"], "source": "preset:Warm/Clean Warm",
                        "format": "mp3", "op": "e1"})
