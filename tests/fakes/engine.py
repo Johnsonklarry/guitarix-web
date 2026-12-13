@@ -281,7 +281,13 @@ class FakeEngine:
                     step_val = 0.01
                     
                     # Special handling for some parameters
-                    if pid == 'amp.tonestack.select':
+                    # The server validates live writes against these bounds.
+                    # Master gain uses dB and echo time uses milliseconds.
+                    if pid == 'amp.out_master':
+                        min_val, max_val, step_val = -60.0, 12.0, 0.1
+                    elif pid == 'echo.time':
+                        max_val, step_val = 2000.0, 1.0
+                    elif pid == 'amp.tonestack.select':
                         min_val = 0
                         max_val = 2
                         step_val = 1
