@@ -33,7 +33,7 @@ class SpotifyClient:
         req.add_header("Authorization", f"Bearer {self.access_token}")
 
         try:
-            with urllib.request.urlopen(req) as resp:
+            with urllib.request.urlopen(req, timeout=10) as resp:
                 pass
         except urllib.error.HTTPError as exc:
             if exc.code == 403:
@@ -45,6 +45,8 @@ class SpotifyClient:
                 if reason == "PREMIUM_REQUIRED":
                     raise PremiumRequiredError("Playback control requires Spotify Premium.") from exc
             raise SpotifyError(f"Spotify API error: {exc.code} {exc.reason}") from exc
+        except (urllib.error.URLError, TimeoutError) as exc:
+            raise SpotifyError(f"Spotify connection error: {exc}") from exc
 
     def play(self, device_id: Optional[str] = None) -> None:
         params = {"device_id": device_id} if device_id else None
